@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>GetMed — Medicine at Your Doorstep</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="main.css">
+  <!-- SQLite via sql.js (CDN) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.2/sql-wasm.js"></script>
+  <!-- Firebase (compat) -->
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-messaging-compat.js"></script>
+</head>
+<body>
+
+<!-- ===== SPLASH / LANDING ===== -->
+<div id="page-landing" class="page active">
+  <div class="landing-bg">
+    <div class="blob b1"></div>
+    <div class="blob b2"></div>
+    <div class="blob b3"></div>
+  </div>
+  <nav class="top-nav">
+    <div class="brand">
+      <span class="brand-icon">⚕</span>
+      <span class="brand-name">GetMed</span>
+    </div>
+    <div class="nav-links">
+      <button class="btn-ghost" onclick="showPage('page-login')">Sign In</button>
+      <button class="btn-primary" onclick="showPage('page-register')">Join Free</button>
+    </div>
+  </nav>
+  <div class="hero">
+    <div class="hero-badge">🚀 Real-time Medicine Finder</div>
+    <h1 class="hero-title">Find Your <em>Medicine</em><br>In Minutes</h1>
+    <p class="hero-sub">GetMed connects you with nearby pharmacies instantly. We ping pharmacies in expanding radius rings until your medicine is found.</p>
+    <div class="hero-cta">
+      <button class="btn-hero" onclick="showPage('page-register')">Find Medicine Now</button>
+      <button class="btn-hero-outline" onclick="showPage('page-register-pharmacy')">Register Pharmacy</button>
+    </div>
+    <div class="hero-stats">
+      <div class="stat"><span class="stat-n" id="s-users">0</span><span class="stat-l">Users</span></div>
+      <div class="stat"><span class="stat-n" id="s-pharm">0</span><span class="stat-l">Pharmacies</span></div>
+      <div class="stat"><span class="stat-n" id="s-req">0</span><span class="stat-l">Requests</span></div>
+    </div>
+  </div>
+  <div class="how-it-works">
+    <h2>How GetMed Works</h2>
+    <div class="steps">
+      <div class="step"><div class="step-icon">📍</div><h3>Share Location</h3><p>We detect your GPS location automatically</p></div>
+      <div class="step"><div class="step-icon">💊</div><h3>Request Medicine</h3><p>Type the medicine name and quantity needed</p></div>
+      <div class="step"><div class="step-icon">📡</div><h3>We Ping Pharmacies</h3><p>10km → 20km → 30km radius rings in real-time</p></div>
+      <div class="step"><div class="step-icon">✅</div><h3>Pharmacy Responds</h3><p>Get notified when a pharmacy confirms availability</p></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== LOGIN PAGE ===== -->
+<div id="page-login" class="page">
+  <div class="auth-wrap">
+    <div class="auth-card">
+      <div class="auth-brand" onclick="showPage('page-landing')">⚕ GetMed</div>
+      <h2>Welcome Back</h2>
+      <p class="auth-sub">Sign in to your account</p>
+      <div class="tab-switch">
+        <button class="tab-btn active" onclick="switchLoginTab('user',this)">User</button>
+        <button class="tab-btn" onclick="switchLoginTab('pharmacy',this)">Pharmacy</button>
+      </div>
+      <div class="form-group">
+        <label>Email</label>
+        <input type="email" id="login-email" placeholder="your@email.com"/>
+      </div>
+      <div class="form-group">
+        <label>Password</label>
+        <input type="password" id="login-password" placeholder="••••••••"/>
+      </div>
+      <button class="btn-primary full" onclick="handleLogin()">Sign In</button>
+      <p class="auth-switch">Don't have an account? <a onclick="showPage('page-register')">Register</a></p>
+      <div id="login-error" class="error-msg"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== REGISTER USER ===== -->
+<div id="page-register" class="page">
+  <div class="auth-wrap">
+    <div class="auth-card wide">
+      <div class="auth-brand" onclick="showPage('page-landing')">⚕ GetMed</div>
+      <h2>Create Account</h2>
+      <p class="auth-sub">Find medicines near you instantly</p>
+      <div class="form-row">
+        <div class="form-group"><label>First Name</label><input type="text" id="reg-fname" placeholder="John"/></div>
+        <div class="form-group"><label>Last Name</label><input type="text" id="reg-lname" placeholder="Doe"/></div>
+      </div>
+      <div class="form-group"><label>Email</label><input type="email" id="reg-email" placeholder="your@email.com"/></div>
+      <div class="form-group"><label>Phone</label><input type="tel" id="reg-phone" placeholder="+94 77 000 0000"/></div>
+      <div class="form-group"><label>Password</label><input type="password" id="reg-password" placeholder="Min 8 characters"/></div>
+      <div class="form-group">
+        <label>Your Location <span class="location-btn" onclick="getUserLocation('reg')">📍 Detect GPS</span></label>
+        <input type="text" id="reg-location-text" placeholder="Tap 'Detect GPS' or enter address" readonly/>
+        <input type="hidden" id="reg-lat"/>
+        <input type="hidden" id="reg-lng"/>
+      </div>
+      <button class="btn-primary full" onclick="handleRegisterUser()">Create Account</button>
+      <p class="auth-switch">Already have an account? <a onclick="showPage('page-login')">Sign In</a></p>
+      <p class="auth-switch">Are you a pharmacy? <a onclick="showPage('page-register-pharmacy')">Register Pharmacy</a></p>
+      <div id="reg-error" class="error-msg"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== REGISTER PHARMACY ===== -->
+<div id="page-register-pharmacy" class="page">
+  <div class="auth-wrap">
+    <div class="auth-card wide">
+      <div class="auth-brand" onclick="showPage('page-landing')">⚕ GetMed</div>
+      <h2>Register Your Pharmacy</h2>
+      <p class="auth-sub">Join GetMed and reach more customers</p>
+      <div class="form-group"><label>Pharmacy Name</label><input type="text" id="ph-name" placeholder="City Pharmacy"/></div>
+      <div class="form-row">
+        <div class="form-group"><label>Owner Name</label><input type="text" id="ph-owner" placeholder="Dr. Smith"/></div>
+        <div class="form-group"><label>Registration No.</label><input type="text" id="ph-reg" placeholder="PHR-00000"/></div>
+      </div>
+      <div class="form-group"><label>Email</label><input type="email" id="ph-email" placeholder="pharmacy@email.com"/></div>
+      <div class="form-group"><label>Phone</label><input type="tel" id="ph-phone" placeholder="+94 11 000 0000"/></div>
+      <div class="form-group"><label>Password</label><input type="password" id="ph-password" placeholder="Min 8 characters"/></div>
+      <div class="form-group">
+        <label>Pharmacy Location <span class="location-btn" onclick="getUserLocation('ph')">📍 Detect GPS</span></label>
+        <input type="text" id="ph-location-text" placeholder="Tap 'Detect GPS' or enter address" readonly/>
+        <input type="hidden" id="ph-lat"/>
+        <input type="hidden" id="ph-lng"/>
+      </div>
+      <div class="form-group"><label>Address</label><input type="text" id="ph-address" placeholder="123 Main Street, Colombo"/></div>
+      <div class="form-group">
+        <label>Operating Hours</label>
+        <div class="form-row">
+          <input type="time" id="ph-open" value="08:00"/>
+          <input type="time" id="ph-close" value="22:00"/>
+        </div>
+      </div>
+      <button class="btn-primary full" onclick="handleRegisterPharmacy()">Register Pharmacy</button>
+      <p class="auth-switch">Already registered? <a onclick="showPage('page-login')">Sign In</a></p>
+      <div id="ph-reg-error" class="error-msg"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== USER DASHBOARD ===== -->
+<div id="page-user-dashboard" class="page">
+  <div class="app-shell">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="sidebar-brand">⚕ GetMed</div>
+      <nav class="sidebar-nav">
+        <a class="nav-item active" onclick="switchTab('tab-search','nav-search')">
+          <span>💊</span> Find Medicine
+        </a>
+        <a class="nav-item" onclick="switchTab('tab-my-requests','nav-requests')">
+          <span>📋</span> My Requests
+        </a>
+        <a class="nav-item" onclick="switchTab('tab-map','nav-map')">
+          <span>🗺️</span> Map View
+        </a>
+        <a class="nav-item" onclick="switchTab('tab-profile','nav-profile')">
+          <span>👤</span> Profile
+        </a>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="user-pill" id="user-pill">
+          <div class="user-avatar" id="user-avatar-sidebar">U</div>
+          <div class="user-info-mini" id="user-name-sidebar">User</div>
+        </div>
+        <button class="btn-logout" onclick="logout()">Sign Out</button>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+      <!-- Mobile Header -->
+      <div class="mobile-header">
+        <span class="brand-name">⚕ GetMed</span>
+        <button class="hamburger" onclick="toggleSidebar()">☰</button>
+      </div>
+
+      <!-- Tab: Find Medicine -->
+      <div id="tab-search" class="tab-content active">
+        <div class="tab-header">
+          <h1>Find Medicine</h1>
+          <p>We'll locate your medicine at nearby pharmacies</p>
+        </div>
+        <div class="search-card">
+          <div class="search-main">
+            <div class="form-group">
+              <label>Medicine Name *</label>
+              <input type="text" id="med-name" placeholder="e.g. Paracetamol 500mg, Amoxicillin..." class="big-input"/>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Quantity</label>
+                <input type="number" id="med-qty" placeholder="e.g. 10" min="1"/>
+              </div>
+              <div class="form-group">
+                <label>Urgency</label>
+                <select id="med-urgency">
+                  <option value="normal">Normal</option>
+                  <option value="urgent">Urgent</option>
+                  <option value="critical">Critical</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-group">
+              <label>Additional Notes</label>
+              <textarea id="med-notes" placeholder="Generic alternative OK? Any specific brand preference?"></textarea>
+            </div>
+            <div class="location-bar">
+              <span id="user-location-display">📍 Detecting your location...</span>
+              <button class="btn-ghost sm" onclick="getUserLocation('user-dashboard')">Refresh</button>
+            </div>
+            <button class="btn-hero full" onclick="sendMedicineRequest()">🔍 Find Medicine Nearby</button>
+          </div>
+        </div>
+
+        <!-- Active Request Tracker -->
+        <div id="active-request-tracker" class="tracker hidden">
+          <div class="tracker-header">
+            <h3>🔄 Request Active</h3>
+            <div class="tracker-pulse"></div>
+          </div>
+          <div class="tracker-info">
+            <div class="medicine-requested" id="tracker-med-name"></div>
+            <div class="radius-display">
+              <div class="radius-ring" id="ring-10" onclick="">
+                <div class="ring-label">10 km</div>
+                <div class="ring-status" id="ring-10-status">Searching...</div>
+              </div>
+              <div class="radius-ring" id="ring-20">
+                <div class="ring-label">20 km</div>
+                <div class="ring-status" id="ring-20-status">Waiting</div>
+              </div>
+              <div class="radius-ring" id="ring-30">
+                <div class="ring-label">30 km</div>
+                <div class="ring-status" id="ring-30-status">Waiting</div>
+              </div>
+            </div>
+          </div>
+          <div class="pharmacy-responses" id="pharmacy-responses">
+            <h4>Pharmacy Responses</h4>
+            <div id="response-list"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab: My Requests -->
+      <div id="tab-my-requests" class="tab-content">
+        <div class="tab-header">
+          <h1>My Requests</h1>
+          <p>Track all your medicine requests</p>
+        </div>
+        <div id="requests-list" class="requests-grid"></div>
+      </div>
+
+      <!-- Tab: Map -->
+      <div id="tab-map" class="tab-content">
+        <div class="tab-header">
+          <h1>Nearby Pharmacies</h1>
+          <p>Pharmacies on the map</p>
+        </div>
+        <div id="map-container" class="map-container">
+          <canvas id="map-canvas" width="800" height="500"></canvas>
+          <div class="map-legend">
+            <div class="legend-item"><span class="dot green"></span> Open</div>
+            <div class="legend-item"><span class="dot red"></span> Closed</div>
+            <div class="legend-item"><span class="dot blue"></span> You</div>
+          </div>
+        </div>
+        <div id="pharmacy-cards-map" class="pharmacy-cards-grid"></div>
+      </div>
+
+      <!-- Tab: Profile -->
+      <div id="tab-profile" class="tab-content">
+        <div class="tab-header">
+          <h1>My Profile</h1>
+        </div>
+        <div class="profile-card">
+          <div class="profile-avatar" id="profile-avatar">U</div>
+          <div id="profile-info" class="profile-info"></div>
+          <button class="btn-primary" onclick="saveProfile()">Save Changes</button>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- ===== PHARMACY DASHBOARD ===== -->
+<div id="page-pharmacy-dashboard" class="page">
+  <div class="app-shell">
+    <aside class="sidebar pharmacy-sidebar">
+      <div class="sidebar-brand">⚕ GetMed <span class="badge-ph">Pharmacy</span></div>
+      <nav class="sidebar-nav">
+        <a class="nav-item active" onclick="switchPharmTab('ph-tab-requests','ph-nav-req')">
+          <span>🔔</span> Requests
+        </a>
+        <a class="nav-item" onclick="switchPharmTab('ph-tab-inventory','ph-nav-inv')">
+          <span>📦</span> Inventory
+        </a>
+        <a class="nav-item" onclick="switchPharmTab('ph-tab-history','ph-nav-hist')">
+          <span>📊</span> History
+        </a>
+        <a class="nav-item" onclick="switchPharmTab('ph-tab-ph-profile','ph-nav-prof')">
+          <span>🏪</span> My Pharmacy
+        </a>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="pharmacy-status-toggle">
+          <label class="toggle-label">Online Status</label>
+          <label class="toggle-switch">
+            <input type="checkbox" id="pharmacy-online-toggle" checked onchange="togglePharmacyStatus()">
+            <span class="toggle-slider"></span>
+          </label>
+          <span id="pharmacy-status-text">Open</span>
+        </div>
+        <button class="btn-logout" onclick="logout()">Sign Out</button>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <div class="mobile-header">
+        <span class="brand-name">⚕ GetMed Pharmacy</span>
+        <button class="hamburger" onclick="toggleSidebar()">☰</button>
+      </div>
+
+      <!-- Incoming Requests -->
+      <div id="ph-tab-requests" class="tab-content active">
+        <div class="tab-header">
+          <h1>Incoming Requests</h1>
+          <div class="notification-bell" id="notif-count">
+            <span>🔔</span><span class="badge" id="req-badge">0</span>
+          </div>
+        </div>
+        <div id="incoming-requests-list" class="requests-grid"></div>
+        <div id="no-requests" class="empty-state">
+          <div class="empty-icon">📭</div>
+          <h3>No active requests</h3>
+          <p>Medicine requests from nearby users will appear here in real-time</p>
+        </div>
+      </div>
+
+      <!-- Inventory -->
+      <div id="ph-tab-inventory" class="tab-content">
+        <div class="tab-header">
+          <h1>Medicine Inventory</h1>
+          <button class="btn-primary" onclick="showAddInventory()">+ Add Medicine</button>
+        </div>
+        <div id="inventory-list" class="inventory-grid"></div>
+        <div id="add-inventory-form" class="modal hidden">
+          <div class="modal-card">
+            <h3>Add Medicine</h3>
+            <div class="form-group"><label>Medicine Name</label><input type="text" id="inv-med-name" placeholder="Paracetamol 500mg"/></div>
+            <div class="form-row">
+              <div class="form-group"><label>Quantity</label><input type="number" id="inv-qty" placeholder="100"/></div>
+              <div class="form-group"><label>Unit Price (LKR)</label><input type="number" id="inv-price" placeholder="25.00"/></div>
+            </div>
+            <div class="form-group"><label>Generic Name</label><input type="text" id="inv-generic" placeholder="Acetaminophen"/></div>
+            <div class="modal-actions">
+              <button class="btn-ghost" onclick="hideAddInventory()">Cancel</button>
+              <button class="btn-primary" onclick="addInventoryItem()">Add Medicine</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- History -->
+      <div id="ph-tab-history" class="tab-content">
+        <div class="tab-header"><h1>Request History</h1></div>
+        <div id="history-stats" class="stats-row"></div>
+        <div id="history-list" class="requests-grid"></div>
+      </div>
+
+      <!-- Pharmacy Profile -->
+      <div id="ph-tab-ph-profile" class="tab-content">
+        <div class="tab-header"><h1>Pharmacy Profile</h1></div>
+        <div class="profile-card">
+          <div class="profile-avatar pharmacy-av">🏪</div>
+          <div id="ph-profile-info" class="profile-info"></div>
+          <button class="btn-primary" onclick="savePharmacyProfile()">Save Changes</button>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- ===== RESPOND TO REQUEST MODAL ===== -->
+<div id="respond-modal" class="modal hidden">
+  <div class="modal-card">
+    <h3>Respond to Medicine Request</h3>
+    <div class="request-summary" id="respond-request-summary"></div>
+    <div class="respond-options">
+      <div class="respond-option" onclick="selectResponse('available')">
+        <div class="option-icon">✅</div>
+        <div class="option-label">Fully Available</div>
+      </div>
+      <div class="respond-option" onclick="selectResponse('partial')">
+        <div class="option-icon">⚠️</div>
+        <div class="option-label">Partially Available</div>
+      </div>
+      <div class="respond-option" onclick="selectResponse('unavailable')">
+        <div class="option-icon">❌</div>
+        <div class="option-label">Not Available</div>
+      </div>
+    </div>
+    <div id="partial-qty-section" class="hidden form-group">
+      <label>Available Quantity</label>
+      <input type="number" id="partial-qty" placeholder="How many do you have?"/>
+    </div>
+    <div class="form-group">
+      <label>Message to User (optional)</label>
+      <textarea id="respond-message" placeholder="e.g. Ready for pickup, we close at 10pm..."></textarea>
+    </div>
+    <div class="form-group">
+      <label>Price (LKR)</label>
+      <input type="number" id="respond-price" placeholder="Total price"/>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-ghost" onclick="hideRespondModal()">Cancel</button>
+      <button class="btn-primary" onclick="submitResponse()">Send Response</button>
+    </div>
+    <input type="hidden" id="current-request-id"/>
+  </div>
+</div>
+
+<!-- ===== TOAST NOTIFICATIONS ===== -->
+<div id="toast-container" class="toast-container"></div>
+
+<!-- Scripts -->
+<script src="../system/js/db.js"></script>
+<script src="../database%20layer/firebase-config.js"></script>
+<script src="../Realtime%20DB%20config/auth.js"></script>
+<script src="../Register/GPS/app.js"></script>
+<script src="../request%20logic/pharmacy.js"></script>
+<script src="../dashboard%20logic/map.js"></script>
+<script src="../renderer/notifications.js"></script>
+<script src="../notification/main.js"></script>
+</body>
+</html>
